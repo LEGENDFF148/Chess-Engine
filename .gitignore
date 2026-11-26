@@ -1,0 +1,37 @@
+# Compiled files
+*.exe
+*.o
+*.obj
+*.dll
+*.so
+*.a
+
+# Build directories
+build/
+bin/
+obj/
+
+# Python generated files
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Training artifacts
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.h5
+
+# IDE files
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

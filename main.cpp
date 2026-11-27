@@ -8,6 +8,8 @@
 #include "engine/search.h"
 
 int main() {
+    std::cout << "BUILD VERSION: 2026-11-26-01\n";
+    initialize_LMR();
     uci_loop();
     return 0;
 }

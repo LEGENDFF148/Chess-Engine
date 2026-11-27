@@ -30,7 +30,7 @@ void initialize_LMR(){
             if(i<3||j<2){
                 LMR_TABLE[i][j]=0;
             }else{
-                LMR_TABLE[i][j]=static_cast<int>(std::log(i)*std::log(j)/2.00);
+                LMR_TABLE[i][j]=static_cast<int>(0.99+std::log(i)*std::log(j)/3.14);
             }
         }
     }
@@ -53,11 +53,9 @@ int quiscene(int alpha, int beta, int ply)
 {
     node++;
     int eval = classic_board_evaluation();
-    // Safety limit against excessively deep tactical sequences
-    if (ply >= 64)
-        return eval;
     bool in_check = is_in_check(Board.WHITES_MOVE);
-    // Stand-pat is not allowed when in check
+    if (ply >= 64 && !in_check)
+        return eval;
     if (!in_check)
     {
         if (eval >= beta)
@@ -75,21 +73,15 @@ int quiscene(int alpha, int beta, int ply)
             return -100000 + ply;
         return alpha;
     }
-
     for (const auto& m : moves)
     {
         make_move(m.from, m.to, Board.WHITES_MOVE, m.promotion, false);
-
         int score = -quiscene(-beta, -alpha, ply + 1);
-
         undo_move();
-
         if (score >= beta)
             return beta;
-
         alpha = std::max(alpha, score);
     }
-
     return alpha;
 }
 
@@ -98,6 +90,7 @@ int negamax(int depth, int alpha, int beta, int ply,bool allow_null)
     node += 1;
     if (depth == 0)
     {
+        // return quiscene(alpha,beta,0);
         return classic_board_evaluation();
     }
     int or_alpha = alpha;
@@ -111,7 +104,7 @@ int negamax(int depth, int alpha, int beta, int ply,bool allow_null)
     {
         tt_best_move = tt_entry.best_move;
         int tt_depth = tt_entry.depth;
-        int tt_score = tt_entry.score;
+        int tt_score = score_from_tt(tt_entry.score, ply);
         int tt_flag = tt_entry.flag;
         if (tt_depth >= depth)
         {
@@ -147,9 +140,8 @@ int negamax(int depth, int alpha, int beta, int ply,bool allow_null)
     //                 { return move_ordering(a) > move_ordering(b); });
     std::vector<int> scores;
     scores.reserve(moves.size());
-    int score_idx=0;
     for(const auto& m : moves){
-        scores[score_idx++]=move_ordering(m);
+        scores.push_back(move_ordering(m));;
     }
     for(int i=0;i<moves.size();i++){
         pick_next(moves,scores,i);
@@ -222,14 +214,10 @@ int negamax(int depth, int alpha, int beta, int ply,bool allow_null)
             score=-negamax(depth-1-reduction,-alpha-1,-alpha,ply+1,true);
             if( reduction>0 && score>alpha){
                 score=-negamax(depth-1,-alpha-1,-alpha,ply+1,true);
-                if(score>alpha && score<beta){
+                if(score>or_alpha && score<beta){
                     score = -negamax(depth-1,-beta,-alpha,ply+1,true);
                 }
             }
-        //     score = -negamax(depth-1,-alpha-1,-alpha,ply+1,true);
-        //     if(score > alpha && score < beta){
-        //         score = -negamax(depth - 1, -beta, -alpha, ply + 1,true);
-        //     }
         }
         undo_move();
         if (score > best_score)
@@ -261,7 +249,7 @@ int negamax(int depth, int alpha, int beta, int ply,bool allow_null)
     {
         flag = 0;
     }
-    store(key, depth, best_score, flag, best_move);
+    store(key, depth, score_to_tt(best_score, ply), flag, best_move);
     return best_score;
 }
 
@@ -282,29 +270,20 @@ std::pair<Move, int> find_best_move(int depth)
 
     int alpha=-INF_SCORE;
 
+    std::vector<Move> moves = genrate_all_legal(Board.WHITES_MOVE);
+    if (moves.empty()){
+        return {Move("", "", -1), 0};
+    }
+    std::vector<int> scores;
+    scores.reserve(moves.size());
+    for(const auto& m : moves){
+        scores.push_back(move_ordering(m));
+    }
+    for(int i=0;i<moves.size();i++){
+        pick_next(moves,scores,i);
+    }
     for (int i = 1; i <= depth; ++i)
     {
-        std::vector<Move> moves = genrate_all_legal(Board.WHITES_MOVE);
-        if (moves.empty())
-        {
-            return {Move("", "", -1), 0};
-        }
-
-        std::vector<int> scores;
-        scores.reserve(moves.size());
-        int score_idx=0;
-        for(const auto& m : moves){
-            scores[score_idx++]=move_ordering(m);
-        }
-        for(int i=0;i<moves.size();i++){
-            pick_next(moves,scores,i);
-        }
-
-        // std::sort(moves.begin(), moves.end(),
-        // [](const Move& a, const Move& b) {
-        //     return move_ordering(a) > move_ordering(b);
-        // });
-
         auto it_tt = std::find(moves.begin(), moves.end(), tt_best_move);
         if (it_tt != moves.end() && !tt_best_move.from.empty())
         {
@@ -321,7 +300,7 @@ std::pair<Move, int> find_best_move(int depth)
             moves.insert(moves.begin(), m);
         }
 
-        int asp_win=25;
+        int asp_win=72;
         int alpha = i>1?best_score-asp_win:-INF_SCORE;
         int beta = i>1?best_score+asp_win:INF_SCORE;
         while (true){
@@ -337,12 +316,12 @@ std::pair<Move, int> find_best_move(int depth)
                 int promotion = m.promotion;
                 make_move(fromsq, tosq, Board.WHITES_MOVE, promotion, false);
                 if(first_search){
-                    score = -(negamax(i - 1, -beta, -alpha, 1,true));
+                    score = -(negamax(i - 1, -beta, -or_alpha, 1,true));
                     first_search=false;
                 }else{
-                    score = -(negamax(i - 1, -alpha-1, -alpha, 1,true));
+                    score = -(negamax(i - 1, -or_alpha-1, -or_alpha, 1,true));
                     if(score>alpha && score<beta){
-                        score=-(negamax(i - 1, -beta, -alpha, 1,true));
+                        score=-(negamax(i - 1, -beta, -or_alpha, 1,true));
                     }
                 }
                 undo_move();
@@ -356,7 +335,7 @@ std::pair<Move, int> find_best_move(int depth)
                 break;
             }
             if(curr_best_score<=alpha){
-                alpha=std::max(-INF_SCORE,-alpha-asp_win);
+                alpha=std::max(-INF_SCORE,alpha-asp_win);
                 asp_win*=2;
                 continue;
             }

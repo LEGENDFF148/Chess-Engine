@@ -104,7 +104,7 @@ void handle_position(const std::string& command) {
 }
 
 void handle_go() {
-    auto result = find_best_move(5);
+    auto result = find_best_move(8);
     Move best_move = result.first;
     int best_score = result.second;
     if (best_move.from.empty()) {

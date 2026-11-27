@@ -392,7 +392,7 @@ std::vector<Move> genrate_all_captures(bool is_white){
     std::vector<Move> moves=genrate_all_legal(is_white);
     for(const auto& m : moves){
         int captured = get_piece_at_square(m.to);
-        if(captured!=-1){
+        if(captured!=-1 || Board.EN_PASANT==m.to){
             captures.push_back(m);
         }
     }
@@ -413,46 +413,46 @@ long long perft(int depth) {
     return nodes;
 }
 
-void debug_move_generation(bool is_white) {
-    int king_piece = is_white ? WK : BK;
+// void debug_move_generation(bool is_white) {
+//     int king_piece = is_white ? WK : BK;
 
-    uint64_t king_board = Board.bitboard[king_piece];
-    uint64_t enemy_attacks = attacks(!is_white);
-    bool checked = bool(king_board & enemy_attacks);
+//     uint64_t king_board = Board.bitboard[king_piece];
+//     uint64_t enemy_attacks = attacks(!is_white);
+//     bool checked = bool(king_board & enemy_attacks);
 
-    std::map<int, uint64_t> pinned = get_enemy_bitmask(is_white);
+//     std::map<int, uint64_t> pinned = get_enemy_bitmask(is_white);
 
-    std::cout << "\n========== MOVE GENERATION DEBUG ==========" << std::endl;
+//     std::cout << "\n========== MOVE GENERATION DEBUG ==========" << std::endl;
 
-    std::cout << "King in check: " << (checked ? "True" : "False") << std::endl;
-    std::cout << "Pinned count: " << pinned.size() << std::endl;
+//     std::cout << "King in check: " << (checked ? "True" : "False") << std::endl;
+//     std::cout << "Pinned count: " << pinned.size() << std::endl;
 
-    std::vector<int> piece_list = is_white ? std::vector<int>{WP, WN, WB, WR, WQ, WK}
-                                            : std::vector<int>{BP, BN, BB, BR, BQ, BK};
+//     std::vector<int> piece_list = is_white ? std::vector<int>{WP, WN, WB, WR, WQ, WK}
+//                                             : std::vector<int>{BP, BN, BB, BR, BQ, BK};
 
-    int pseudo_count = 0;
+//     int pseudo_count = 0;
 
-    for (int piece : piece_list) {
-        uint64_t board = Board.bitboard[piece];
-        auto generator = MOVE_GENERATORS[piece];
+//     for (int piece : piece_list) {
+//         uint64_t board = Board.bitboard[piece];
+//         auto generator = MOVE_GENERATORS[piece];
 
-        while (board) {
-            int fromidx;
-            std::tie(fromidx, board) = pop_lsb(board);
-            uint64_t moves = generator(fromidx, is_white);
+//         while (board) {
+//             int fromidx;
+//             std::tie(fromidx, board) = pop_lsb(board);
+//             uint64_t moves = generator(fromidx, is_white);
 
-            while (moves) {
-                int to_idx;
-                std::tie(to_idx, moves) = pop_lsb(moves);
-                pseudo_count += 1;
-            }
-        }
-    }
+//             while (moves) {
+//                 int to_idx;
+//                 std::tie(to_idx, moves) = pop_lsb(moves);
+//                 pseudo_count += 1;
+//             }
+//         }
+//     }
 
-    std::cout << "Total pseudo-legal moves: " << pseudo_count << std::endl;
+//     std::cout << "Total pseudo-legal moves: " << pseudo_count << std::endl;
 
-    auto legal = genrate_all_legal(is_white);
+//     auto legal = genrate_all_legal(is_white);
 
-    std::cout << "Total generated legal moves: " << legal.size() << std::endl;
-    std::cout << "===========================================" << std::endl;
-}
+//     std::cout << "Total generated legal moves: " << legal.size() << std::endl;
+//     std::cout << "===========================================" << std::endl;
+// }

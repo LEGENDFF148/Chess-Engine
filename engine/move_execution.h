@@ -21,6 +21,6 @@ bool is_legal(const std::string& fromsq, const std::string& tosq, bool is_white,
 std::vector<Move> genrate_all_legal(bool is_white);
 std::vector<Move> genrate_all_captures(bool is_white);
 long long perft(int depth);
-void debug_move_generation(bool is_white = true);
+// void debug_move_generation(bool is_white = true);
 
 #endif // MOVE_EXECUTION_H

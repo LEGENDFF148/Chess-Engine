@@ -61,30 +61,30 @@ void run_position(const string& name, const string& fen) {
     cout << "POSITION: " << name << '\n';
     cout << "============================================================\n";
 
-    load_fen(fen);
+    // load_fen(fen);
 
-    benchmark_evaluation();
+    // benchmark_evaluation();
 
-    load_fen(fen);
-    benchmark_move_generation();
+    // load_fen(fen);
+    // benchmark_move_generation();
 
-    load_fen(fen);
-    benchmark_position_key();
+    // load_fen(fen);
+    // benchmark_position_key();
 
-    load_fen(fen);
-    benchmark_attack_detection();
+    // load_fen(fen);
+    // benchmark_attack_detection();
 
-    load_fen(fen);
-    benchmark_make_unmake();
+    // load_fen(fen);
+    // benchmark_make_unmake();
 
-    load_fen(fen);
-    benchmark_perft(3);
-
-    load_fen(fen);
-    benchmark_find_best_move(8);
+    // load_fen(fen);
+    // benchmark_perft(3);
 
     load_fen(fen);
-    benchmark_nps();
+    benchmark_find_best_move(9);
+
+    // load_fen(fen);
+    // benchmark_nps();
 }
 
 

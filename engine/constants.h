@@ -5,72 +5,78 @@
 #include <vector>
 #include <string>
 #include <array>
-#include <unordered_map>
 #include <cstdint>
 #include <utility>
 
-// Move structure to represent moves (fromsq, tosq, promotion)
-struct Move {
-    std::string from;
-    std::string to;
-    int promotion; // -1 if None, else piece id (WN..WQ, BN..BQ)
+constexpr int MAX_PLY = 128;
 
-    Move() : from(""), to(""), promotion(-1) {}
-    Move(const std::string& f, const std::string& t, int p = -1) : from(f), to(t), promotion(p) {}
+// A move is encoded as from[0:5], to[6:11], promotion[12:15].
+struct Move {
+    Move() = default;
+    Move(int from, int to, int promotion = -1) {
+        if (from >= 0 && from < 64 && to >= 0 && to < 64 &&
+            promotion >= -1 && promotion < 12) {
+            packed_ = static_cast<uint16_t>(
+                from | (to << 6) | ((promotion + 1) << 12));
+        }
+    }
+
+    int from_idx() const { return is_valid() ? packed_ & 63 : -1; }
+    int to_idx() const { return is_valid() ? (packed_ >> 6) & 63 : -1; }
+    int promotion() const {
+        return is_valid() ? ((packed_ >> 12) & 15) - 1 : -1;
+    }
+    bool is_valid() const { return packed_ != 0xFFFF; }
+    uint16_t packed() const { return packed_; }
+
+    static Move from_packed(uint16_t packed) {
+        Move move;
+        move.packed_ = packed;
+        return move;
+    }
 
     bool operator==(const Move& other) const {
-        return from == other.from && to == other.to && promotion == other.promotion;
+        return packed_ == other.packed_;
     }
     bool operator!=(const Move& other) const {
         return !(*this == other);
     }
+
+private:
+    uint16_t packed_ = 0xFFFF;
 };
 
-// Transposition table entry (depth, score, flag, best_move)
-struct TTEntry {
-    int depth;
-    int score;
-    int flag;
-    Move best_move;
-};
-
-// Position key for transposition table and repetition history
-// Represents: (tuple(bitboard), WHITES_MOVE, tuple(CASTLING_RIGHTS), EN_PASANT)
-struct PositionKey {
-    std::array<uint64_t, 12> bitboard;
-    bool WHITES_MOVE;
-    std::array<bool, 4> CASTLING_RIGHTS;
-    std::string EN_PASANT;
-
-    bool operator==(const PositionKey& other) const {
-        return bitboard == other.bitboard &&
-               WHITES_MOVE == other.WHITES_MOVE &&
-               CASTLING_RIGHTS == other.CASTLING_RIGHTS &&
-               EN_PASANT == other.EN_PASANT;
-    }
-};
-
-namespace std {
-    template <>
-    struct hash<PositionKey> {
-        size_t operator()(const PositionKey& k) const {
-            size_t h = 0;
-            for (int i = 0; i < 12; ++i) {
-                h ^= std::hash<uint64_t>()(k.bitboard[i]) + 0x9e3779b9 + (h << 6) + (h >> 2);
-            }
-            h ^= std::hash<bool>()(k.WHITES_MOVE) + 0x9e3779b9 + (h << 6) + (h >> 2);
-            for (int i = 0; i < 4; ++i) {
-                h ^= std::hash<bool>()(k.CASTLING_RIGHTS[i]) + 0x9e3779b9 + (h << 6) + (h >> 2);
-            }
-            h ^= std::hash<std::string>()(k.EN_PASANT) + 0x9e3779b9 + (h << 6) + (h >> 2);
-            return h;
-        }
-    };
+inline uint16_t pack_move(const Move& m) {
+    return m.packed();
 }
 
+inline Move unpack_move(uint16_t packed) {
+    return Move::from_packed(packed);
+}
+
+// Transposition table entry (16 bytes, power-of-2 flat array slot)
+struct TTEntry {
+    uint64_t key;
+    int32_t score;
+    uint16_t packed_move;
+    int8_t depth;
+    uint8_t flag_age;
+
+    TTEntry() : key(0), score(0), packed_move(0xFFFF), depth(-1), flag_age(0) {}
+
+    int flag() const { return flag_age & 3; }
+    int age() const { return flag_age >> 2; }
+    Move best_move() const { return unpack_move(packed_move); }
+};
+
 // CONSTANTS
+extern int LMR_TABLE[65][257];
+extern uint64_t piece_key[12][64];
+extern uint64_t castle_key[16];
+extern uint64_t ep_key[64];
+extern uint64_t is_white_key;
+
 const int BOARD_SIZE = 64;
-const uint64_t MASK_64 = 0xFFFFFFFFFFFFFFFFULL;
 
 const int WP = 0;
 const int WN = 1;
@@ -98,12 +104,14 @@ extern const std::vector<std::pair<int, int>> ROOK_DIRECTIONS;
 extern const std::vector<std::pair<int, int>> BISHOP_DIRECTIONS;
 extern const std::vector<std::pair<int, int>> QUEEN_DIRECTIONS;
 
-extern std::unordered_map<PositionKey, TTEntry> TT;
+extern uint8_t TT_AGE;
 extern const std::vector<std::string> PIECE_NAMES;
 extern const std::vector<std::string> CASTLING;
 extern const std::vector<int> VALUES;
+extern const int RAW_VALUES[6];
+extern const int RAW_PHASE_VALUES[6];
 
-extern std::pair<std::string, std::string> KILLER_MOVES[64][2];
+extern thread_local std::pair<int, int> KILLER_MOVES[MAX_PLY][2];
 
 extern const std::vector<int> KNIGHT_PST;
 extern const std::vector<int> PAWN_PST;
@@ -115,5 +123,8 @@ extern const std::vector<int> KING_EG_PST;
 
 extern const std::vector<std::vector<int>> PST_MG;
 extern const std::vector<std::vector<int>> PST_EG;
+
+extern const int RAW_PST_MG[6][64];
+extern const int RAW_PST_EG[6][64];
 
 #endif // CONSTANTS_H

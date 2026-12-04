@@ -60,31 +60,26 @@ void run_position(const string& name, const string& fen) {
     cout << "============================================================\n";
     cout << "POSITION: " << name << '\n';
     cout << "============================================================\n";
+    initialize_LMR();
+    initialize_zobrist();
+    Board.position_hash=calculate_hash();
 
+    // load_fen(fen);
+    // benchmark_evaluation();
+    // load_fen(fen);
+    // benchmark_move_generation();
+    // load_fen(fen);
+    // benchmark_position_key();
+    // load_fen(fen);
+    // benchmark_attack_detection();
+    // load_fen(fen);
+    // benchmark_make_unmake();
     load_fen(fen);
-
-    benchmark_evaluation();
-
+    benchmark_perft(4);
     load_fen(fen);
-    benchmark_move_generation();
-
-    load_fen(fen);
-    benchmark_position_key();
-
-    load_fen(fen);
-    benchmark_attack_detection();
-
-    load_fen(fen);
-    benchmark_make_unmake();
-
-    load_fen(fen);
-    benchmark_perft(3);
-
-    load_fen(fen);
-    benchmark_find_best_move(8);
-
-    load_fen(fen);
-    benchmark_nps();
+    benchmark_find_best_move(18);
+    // load_fen(fen);
+    // benchmark_nps();
 }
 
 
@@ -172,9 +167,9 @@ void benchmark_position_key() {
         steady_clock::now() - start
     ).count() < BENCHMARK_MS) {
 
-        PositionKey key = get_position_key();
+        uint64_t key = get_position_key();
 
-        size_t hash_value = hash<PositionKey>{}(key);
+        size_t hash_value = hash<uint64_t>{}(key);
 
         benchmark_sink += static_cast<long long>(hash_value);
 
@@ -247,10 +242,10 @@ void benchmark_make_unmake() {
             bool side = Board.WHITES_MOVE;
 
             if (!make_move(
-                move.from,
-                move.to,
+                move.from_idx(),
+                move.to_idx(),
                 side,
-                move.promotion,
+                move.promotion(),
                 false
             )) {
                 continue;
@@ -310,7 +305,7 @@ void benchmark_perft(int depth) {
 
 void benchmark_find_best_move(int depth)
 {
-    cout << "\n[8] FIND BEST MOVE BENCHMARK\n";
+    cout << "\n[1] FIND BEST MOVE BENCHMARK\n";
 
     node = 0;
 
@@ -326,17 +321,17 @@ void benchmark_find_best_move(int depth)
 
     cout << "Search depth: " << depth << '\n';
 
-    if (!result.first.from.empty())
+    if (result.first.is_valid())
     {
         cout << "Best move: "
-             << result.first.from
+             << idx_to_sq(result.first.from_idx())
              << " -> "
-             << result.first.to;
+             << idx_to_sq(result.first.to_idx());
 
-        if (result.first.promotion != -1)
+        if (result.first.promotion() != -1)
         {
             cout << " (Promotion: "
-                 << result.first.promotion << ")";
+                 << result.first.promotion() << ")";
         }
 
         cout << '\n';

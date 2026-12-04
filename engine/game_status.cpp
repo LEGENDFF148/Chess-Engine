@@ -3,9 +3,14 @@
 #include <set>
 
 //FUNCTIONS
-bool is_in_check(bool is_white) {
-    uint64_t king = is_white ? Board.bitboard[WK] : Board.bitboard[BK];
-    return bool(king & attacks(!is_white));
+// bool is_in_check(bool is_white) {
+//     uint64_t king = is_white ? Board.bitboard[WK] : Board.bitboard[BK];
+//     return bool(king & attacks(!is_white))!=0;
+// }
+
+bool is_in_check(bool w) {
+    uint64_t k = Board.bitboard[w ? WK : BK];
+    return k && is_attacked(__builtin_ctzll(k), !w);
 }
     
 bool has_non_pawn_material()
@@ -101,10 +106,10 @@ bool insufficient_material() {
 }
 
 bool threefold_rep() {
-    PositionKey current_key = get_position_key();
+    uint64_t current_key = Board.position_hash;
     int count = 0;
-    for (const auto& k : Board.POSITION_HISTORY) {
-        if (k == current_key) {
+    for (const uint64_t key : Board.POSITION_HISTORY) {
+        if (key == current_key) {
             count++;
         }
     }

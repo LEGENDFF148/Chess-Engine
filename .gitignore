@@ -16,7 +16,7 @@ build-ucrt/
 build-ucrt-debug/
 build-ucrt-sanitize/
 scripts/
-Stokfish/
+Stockfish/
 bin/
 obj/
 

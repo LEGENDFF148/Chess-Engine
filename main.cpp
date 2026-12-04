@@ -6,10 +6,15 @@
 #include "engine/uci.h"
 #include "engine/evaluation.h"
 #include "engine/search.h"
+#include "engine/nnue.h"
 
 int main() {
-    std::cout << "BUILD VERSION: 2026-11-26-01\n";
     initialize_LMR();
+    initialize_zobrist();
+    resize_tt(SEARCH_OPTIONS.hash_mb);
+    Board.position_hash=calculate_hash();
+    init_incr_evaluation();
+    nnue_initialize();
     uci_loop();
     return 0;
 }

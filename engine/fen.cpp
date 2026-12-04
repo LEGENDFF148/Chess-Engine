@@ -1,5 +1,6 @@
 //IMPORTS
 #include "fen.h"
+#include "evaluation.h"
 #include <cctype>
 #include <algorithm>
 #include <stdexcept>
@@ -7,7 +8,8 @@
 //FUNCTIONS
 void load_fen(const std::string& fen) {
     Board.bitboard.fill(0);
-    Board.CASTLING_RIGHTS = {false, false, false, false};
+    Board.CASTLING_RIGHTS = 0;
+    std::fill(std::begin(Board.mailbox), std::end(Board.mailbox), -1);
     size_t x = 0;
     for (int i = 7; i >= 0; --i) {
         int file = 0;
@@ -18,7 +20,9 @@ void load_fen(const std::string& fen) {
                 auto it = std::find(PIECE_NAMES.begin(), PIECE_NAMES.end(), std::string(1, fen[x]));
                 if (it != PIECE_NAMES.end()) {
                     int piece_idx = std::distance(PIECE_NAMES.begin(), it);
-                    Board.bitboard[piece_idx] |= (1ULL << (i * 8 + file));
+                    const int square = i * 8 + file;
+                    Board.bitboard[piece_idx] |= (1ULL << square);
+                    Board.mailbox[square] = static_cast<int8_t>(piece_idx);
                 }
                 file += 1;
             }
@@ -39,7 +43,7 @@ void load_fen(const std::string& fen) {
     while (x < fen.size() && fen[x] != ' ') {
         size_t c_idx = castling.find(fen[x]);
         if (c_idx != std::string::npos) {
-            Board.CASTLING_RIGHTS[c_idx] = true;
+            Board.CASTLING_RIGHTS |= (1U << c_idx);
         } else if (fen[x] == '-') {
             x += 1;
             break;
@@ -49,10 +53,21 @@ void load_fen(const std::string& fen) {
     
     x += 1;
     if (x < fen.size() && fen[x] != '-') {
-        Board.EN_PASANT = std::string(1, fen[x]) + fen[x + 1];
+        if (x + 1 < fen.size()) {
+            const std::string ep_square = fen.substr(x, 2);
+            const int ep_idx = sq_to_idx(ep_square);
+            const bool enemy_pawn = Board.WHITES_MOVE
+                ? (ep_idx >= 40 && ep_idx < 48 &&
+                   (Board.bitboard[BP] & (1ULL << (ep_idx - 8))))
+                : (ep_idx >= 16 && ep_idx < 24 &&
+                   (Board.bitboard[WP] & (1ULL << (ep_idx + 8))));
+            Board.EN_PASANT = enemy_pawn ? ep_idx : -1;
+        } else {
+            Board.EN_PASANT = -1;
+        }
         x += 2;
     } else {
-        Board.EN_PASANT = "";
+        Board.EN_PASANT = -1;
         x += 1;
     }
     x += 1;
@@ -72,7 +87,9 @@ void load_fen(const std::string& fen) {
     
     Board.MOVE_HISTORY.clear();
     Board.POSITION_HISTORY.clear();
+    Board.position_hash=calculate_hash();
     update_occupancy();
+    init_incr_evaluation();
     Board.POSITION_HISTORY.push_back(get_position_key());
 }
 
@@ -84,8 +101,7 @@ std::string genrate_fen() {
         int n = 0;
         for (int file = 0; file < 8; ++file) {
             int idx = rank * 8 + file;
-            std::string square = index_to_square(idx);
-            int piece = get_piece_at_square(square);
+            int piece = get_piece_at_square(idx);
             if (piece == -1) {
                 n += 1;
             } else {
@@ -106,17 +122,17 @@ std::string genrate_fen() {
     
     int castle_options = 0;
     for (int i = 0; i < 4; ++i) {
-        if (Board.CASTLING_RIGHTS[i]) {
+        if (Board.CASTLING_RIGHTS & (1U << i)) {
             result += castling[i];
             castle_options = 1;
         }
     }
-    if (castle_options != 1) {
+    if (castle_options == 0) {
         result += "-";
     }
     
     result += " ";
-    result += (Board.EN_PASANT == "" || Board.EN_PASANT == "-") ? "-" : Board.EN_PASANT;
+    result += (Board.EN_PASANT == -1) ? "-" : idx_to_sq(Board.EN_PASANT);
     result += " ";
     result += std::to_string(Board.HALF_MOVECOUNTER);
     result += " ";

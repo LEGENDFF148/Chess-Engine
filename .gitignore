@@ -5,9 +5,18 @@
 *.dll
 *.so
 *.a
-
+*.manifest
+*.txt
+*.bat
+*.
 # Build directories
 build/
+build-debug/
+build-ucrt/
+build-ucrt-debug/
+build-ucrt-sanitize/
+scripts/
+Stokfish/
 bin/
 obj/
 
@@ -16,6 +25,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# Node dependencies
+node_modules/
 
 # Training artifacts
 *.pt
